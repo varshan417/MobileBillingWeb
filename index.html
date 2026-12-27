@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mobile Store Billing System</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📱</text></svg>">
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #1e293b; padding: 20px; }
+    h1 { text-align: center; color: #1f4e79; margin-bottom: 20px; }
+    .container { max-width: 1000px; margin: auto; display: grid; gap: 20px; }
+    .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; color: #1f4e79; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px; text-align: left; }
+    th { background: #1f4e79; color: #fff; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    input, select, button { padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 14px; }
+    input, select { flex: 1; min-width: 140px; }
+    button { background: #1f4e79; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button:hover { background: #163a5c; }
+    .btn-green { background: #15803d; }
+    .btn-green:hover { background: #166534; }
+    .receipt { background: #0f172a; color: #e2e8f0; padding: 16px; border-radius: 8px; font-family: monospace; white-space: pre-wrap; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <h1>📱 Mobile Store Billing System</h1>
+  <div class="container">
+
+    <!-- 1. View Products -->
+    <div class="card">
+      <h2>1. Product Inventory</h2>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Product</th><th>Price (Rs)</th><th>Stock</th></tr>
+        </thead>
+        <tbody id="productTable"></tbody>
+      </table>
+    </div>
+
+    <!-- 2. Add Product -->
+    <div class="card">
+      <h2>2. Add New Product</h2>
+      <div class="form-row">
+        <input type="number" id="newId" placeholder="Product ID (e.g. 108)" />
+        <input type="text" id="newName" placeholder="Product Name" />
+        <input type="number" id="newPrice" placeholder="Price (Rs)" />
+        <input type="number" id="newStock" placeholder="Stock" />
+        <button onclick="addProduct()">Add Product</button>
+      </div>
+    </div>
+
+    <!-- 3. Generate Bill -->
+    <div class="card">
+      <h2>3. Generate Customer Bill</h2>
+      <div class="form-row">
+        <input type="text" id="custName" placeholder="Customer Name" />
+        <input type="text" id="custPhone" placeholder="Phone Number" />
+      </div>
+      <div class="form-row">
+        <select id="billProduct"></select>
+        <input type="number" id="billQty" placeholder="Quantity" min="1" />
+        <button onclick="addToCart()">Add to Cart</button>
+        <button class="btn-green" onclick="generateBill()">Generate Bill (18% GST)</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr>
+        </thead>
+        <tbody id="cartTable"></tbody>
+      </table>
+      <div id="billOutput" class="receipt" style="display:none;"></div>
+    </div>
+
+    <!-- 4. Bill History -->
+    <div class="card">
+      <h2>4. Saved Bills History</h2>
+      <div id="billHistory" class="receipt">No bills saved yet.</div>
+    </div>
+
+  </div>
+
+  <script>
+    const GST_RATE = 18;
+    let products = [
+      { id: 101, name: "Samsung Galaxy M14", price: 13999, stock: 10 },
+      { id: 102, name: "Redmi Note 12", price: 16999, stock: 8 },
+      { id: 103, name: "iPhone 13", price: 52999, stock: 4 },
+      { id: 104, name: "Fast Charger 33W", price: 799, stock: 25 },
+      { id: 105, name: "Earphones", price: 499, stock: 40 },
+      { id: 106, name: "Back Cover", price: 299, stock: 50 },
+      { id: 107, name: "Tempered Glass", price: 199, stock: 60 }
+    ];
+    let cart = [];
+    let history = [];
+
+    function renderProducts() {
+      const tbody = document.getElementById("productTable");
+      const select = document.getElementById("billProduct");
+      tbody.innerHTML = "";
+      select.innerHTML = "";
+      products.forEach(p => {
+        tbody.innerHTML += `<tr><td>${p.id}</td><td>${p.name}</td><td>${p.price.toFixed(2)}</td><td>${p.stock}</td></tr>`;
+        select.innerHTML += `<option value="${p.id}">${p.id} - ${p.name} (Stock: ${p.stock})</option>`;
+      });
+    }
+
+    function addProduct() {
+      const id = parseInt(document.getElementById("newId").value);
+      const name = document.getElementById("newName").value.trim();
+      const price = parseFloat(document.getElementById("newPrice").value);
+      const stock = parseInt(document.getElementById("newStock").value);
+      if (!id || !name || !price || !stock) { alert("Fill all fields!"); return; }
+      if (products.some(p => p.id === id)) { alert("ID already exists!"); return; }
+      products.push({ id, name, price, stock });
+      renderProducts();
+      alert("Product added successfully!");
+    }
+
+    function addToCart() {
+      const id = parseInt(document.getElementById("billProduct").value);
+      const qty = parseInt(document.getElementById("billQty").value);
+      const prod = products.find(p => p.id === id);
+      if (!qty || qty <= 0 || qty > prod.stock) {
+        alert("Invalid quantity! Available stock: " + prod.stock);
+        return;
+      }
+      prod.stock -= qty;
+      cart.push({ name: prod.name, qty, price: prod.price, total: qty * prod.price });
+      renderProducts();
+      renderCart();
+    }
+
+    function renderCart() {
+      const tbody = document.getElementById("cartTable");
+      tbody.innerHTML = "";
+      cart.forEach(c => {
+        tbody.innerHTML += `<tr><td>${c.name}</td><td>${c.qty}</td><td>${c.price.toFixed(2)}</td><td>${c.total.toFixed(2)}</td></tr>`;
+      });
+    }
+
+    function generateBill() {
+      const cust = document.getElementById("custName").value.trim() || "Walk-in";
+      const phone = document.getElementById("custPhone").value.trim() || "N/A";
+      if (cart.length === 0) { alert("Cart is empty!"); return; }
+      const sub = cart.reduce((s, c) => s + c.total, 0);
+      const gst = sub * GST_RATE / 100;
+      const grand = sub + gst;
+
+      let out = `=========== MOBILE STORE BILL ===========\nCustomer: ${cust}    Phone: ${phone}\n-----------------------------------------\n`;
+      cart.forEach(c => {
+        out += `${c.name.padEnd(22)} ${String(c.qty).padEnd(4)} ${c.price.toFixed(2).padEnd(9)} ${c.total.toFixed(2)}\n`;
+      });
+      out += `-----------------------------------------\nSubtotal    : Rs ${sub.toFixed(2)}\nGST (18%)   : Rs ${gst.toFixed(2)}\nGrand Total : Rs ${grand.toFixed(2)}\n=========================================\nThank you! Visit Again.`;
+
+      const box = document.getElementById("billOutput");
+      box.style.display = "block";
+      box.textContent = out;
+
+      history.push(`Customer: ${cust} | Phone: ${phone} | Items: ${cart.length} | Total: ${grand.toFixed(2)}`);
+      document.getElementById("billHistory").textContent = history.join("\n");
+      cart = [];
+      renderCart();
+    }
+
+    renderProducts();
+  </script>
+</body>
+</html>
